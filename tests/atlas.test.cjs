@@ -180,3 +180,14 @@ test('Rounded shares match the headline and the selected temperature matches the
   approx(C.displayTemp({p:{t:23.36},b:{t:18.24}}),5.2);
   assert.equal(new URL(M.url('1993-01-01','uo',0)).searchParams.get('TIME'),'1993-01-01T06:00:00Z');
 });
+test('Temperature and current notes fit a phone even at the western map edge',()=>{
+  const side=382;
+  const obstacles=N.sites.land.concat(N.sites.ocean).filter(s=>!s[5]).map(([name,x,y])=>({
+    x:x*side/1000,y:y*side/1000,hw:name.length*8.5,hh:12
+  }));
+  for(const [x,y,hw] of [[.01562,.28615,42],[.19127,.27830,32]]){
+    const {u,v}=C.noteBox(x*side,y*side,hw,11,side,obstacles);
+    assert.ok(u>hw&&u<side-hw&&v>11&&v<side-11);
+    assert.ok(obstacles.every(r=>Math.abs(u-r.x)>=hw+r.hw+3||Math.abs(v-r.y)>=11+r.hh+3));
+  }
+});

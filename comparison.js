@@ -108,5 +108,25 @@ const Comparison=(()=>{
     out[other]=100-out[fixed]-out[0];
     return out;
   }
-  return {stations,flow,bearing,difference,ranked,distribution,at,displayTemp,parts};
+  // Try short leaders before searching the spaces between close labels.
+  function noteBox(x,y,hw,hh,side,obstacles){
+    const dir=x<side*.5?1:-1;
+    const fits=(u,v)=>u-hw>=1&&u+hw<=side-1&&v-hh>=1&&v+hh<=side-1&&
+      !obstacles.some(r=>Math.abs(u-r.x)<hw+r.hw+3&&Math.abs(v-r.y)<hh+r.hh+3);
+    for(const [a,b] of [[-dir,-1],[dir,-1],[-dir,1],[dir,1],[0,-1],[0,1],[-dir,0],[dir,0]]){
+      const u=x+(hw+19)*a,v=y+(hh+19)*b;
+      if(fits(u,v))return {u,v};
+    }
+    let best=null,distance=110;
+    for(let dy=hh+16;dy<=88;dy+=5)for(let dx=0;dx<=hw+36;dx+=5){
+      const d=Math.hypot(dx,dy);
+      if(d>=distance)continue;
+      for(const a of [dir,-dir])for(const b of [-1,1]){
+        const u=x+dx*a,v=y+dy*b;
+        if(fits(u,v)){best={u,v};distance=d}
+      }
+    }
+    return best;
+  }
+  return {stations,flow,bearing,difference,ranked,distribution,at,displayTemp,parts,noteBox};
 })();

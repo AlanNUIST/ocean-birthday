@@ -53,11 +53,9 @@ function drawNote(ctx,side,obstacles){
   ctx.font='600 '+(side<500?11:13)+'px Arial, "PingFang SC", sans-serif';
   ctx.textAlign='center';ctx.textBaseline='middle';
   const hw=ctx.measureText(text).width/2+10,hh=side<500?11:13;
-  const sign=x<side*.5?1:-1;
-  for(const [a,b] of [[-sign,-1],[sign,-1],[-sign,1],[sign,1],[0,-1],[0,1],[-sign,0],[sign,0]]){
-    const u=x+(hw+19)*a,v=y+(hh+19)*b;
-    if(u-hw<1||u+hw>side-1||v-hh<1||v+hh>side-1)continue;
-    if(obstacles.some(r=>Math.abs(u-r.x)<hw+r.hw+3&&Math.abs(v-r.y)<hh+r.hh+3))continue;
+  const box=Comparison.noteBox(x,y,hw,hh,side,obstacles);
+  if(box){
+    const {u,v}=box;
     ctx.strokeStyle=color;ctx.lineWidth=1;ctx.globalAlpha=.72;ctx.beginPath();
     const dist=Math.hypot(u-x,v-y);
     ctx.moveTo(x+(u-x)*10/dist,y+(v-y)*10/dist);ctx.lineTo(u,v);ctx.stroke();
@@ -66,7 +64,6 @@ function drawNote(ctx,side,obstacles){
     else ctx.rect(u-hw,v-hh,hw*2,hh*2);
     ctx.fill();ctx.globalAlpha=.66;ctx.stroke();ctx.globalAlpha=1;
     ctx.fillStyle=color;ctx.fillText(text,u,v+.5);
-    break;
   }
   ctx.restore();
 }
