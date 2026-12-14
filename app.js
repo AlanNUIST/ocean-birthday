@@ -41,8 +41,6 @@ function stars(){
     c.strokeStyle='#9fc9d580';c.beginPath();c.moveTo(a-4,b);c.lineTo(a+4,b);c.moveTo(a,b-4);c.lineTo(a,b+4);c.stroke();
   }
 }
-const palette='linear-gradient(90deg,'+Atlas.stops.map(([v,color])=>color+' '+v/32*100+'%').join(',')+')';
-document.querySelector('.bar').style.background=palette;
 let field,animate,exploring=false,paused=reduced,last=0,day=defaultDay,mode='cover',request,timeout,arrivalTimer,exitTimer;
 let pos={x:.4,y:.6},zoom=1,px=0,py=0;
 let showNames=true,pendingNames=0;
@@ -108,37 +106,135 @@ const sites=[
   [.63,.75,'南太平洋','这里远离大陆。把地图缩小，试着沿这片海一直向南，回到环绕南极的水域。'],
   [.17,.375,'北大西洋','从这片温暖的海向西，水流通往加勒比海一带。向北看，颜色随海温渐渐变冷。']
 ];
-let index=0;
-function choose(i){
-  index=(i+sites.length)%sites.length;
-  const [x,y]=sites[index];pos={x,y};
+let index=0,tour=sites,reference=null,layer='day',manuallyPicked=false;
+const monthLabel=()=>Number(day.slice(5,7))+' 月';
+const layers={
+  day:{legend:'近表层位温 °C',ticks:['0','8','16','24','32'],label:'当日洋流'},
+  temp:{legend:'海温差 °C',ticks:['−3','−1.5','0','+1.5','+3'],label:'冷暖差异'},
+  current:{legend:'海流矢量差 m/s',ticks:['0','0.2','0.4','0.6','0.8'],label:'海流差异'}
+};
+function legend(){
+  const real=mode==='real',spec=layers[layer];
+  $('legendTitle').textContent=real?spec.legend:'表层海温示意';
+  $('streams').setAttribute('aria-label',real?spec.label+'，流线沿当天海流方向':'艺术示意流线');
+  document.querySelector('.bar').style.background='linear-gradient(90deg,'+
+    Atlas.palettes[layer].map(([v,color])=>color+' '+v/32*100+'%').join(',')+')';
+  document.querySelector('.ticks').replaceChildren(...(real?spec.ticks:['冷','暖']).map(t=>{
+    const el=document.createElement('span');el.textContent=t;return el;
+  }));
+}
+function percent(f){return f>0&&f<.005?'<1%':f<1&&f>.995?'>99%':Math.round(f*100)+'%'}
+function digest(){
+  const current=layer==='current';
+  const shares=reference.area[current?'current':'temp'];
+  const labels=current?['<0.1','0.1–0.3','≥0.3']:['偏冷','不足 1 °C','偏暖'];
+  const colors=current?['#45779d','#54cfc9','#ffb566']:['#509ee8','#5b7084','#fc9972'];
+  const metric=current?'海流矢量差 ≥ 0.30 m/s':'海温相差至少 1 °C';
+  const fraction=current?shares[2]:shares[0]+shares[2];
+  const amount=document.createElement('b');amount.textContent=percent(fraction);
+  $('summary').replaceChildren('可比海域中，',amount,' 的'+metric);
+  $('shares').querySelectorAll('span').forEach((el,i)=>{
+    el.textContent=labels[i]+' '+percent(shares[i]);el.style.setProperty('--dot',colors[i]);
+  });
+  $('strip').querySelectorAll('i').forEach((el,i)=>{
+    el.style.flexGrow=shares[i];el.style.background=colors[i];
+  });
+  for(const button of $('layers').querySelectorAll('button')){
+    button.setAttribute('aria-pressed',String(button.dataset.kind===layer));
+  }
+}
+function choose(i,user=true){
+  if(user)manuallyPicked=true;
+  index=(i+tour.length)%tour.length;
+  const [x,y]=tour[index];pos={x,y};
   fit();describe();
+}
+function focusHighlight(){
+  const pick=layer==='current'?reference.rank.current:reference.rank.temp[0];
+  const i=tour.findIndex(site=>site[4]===pick&&pick);
+  if(i>=0)choose(i,false);else describe();
+}
+for(const button of $('layers').querySelectorAll('button')){
+  button.onclick=()=>{
+    const next=button.dataset.kind;
+    if(!reference||next===layer)return;
+    const f=Atlas.field(day,field.src,720,next,reference.normal);
+    layer=next;render(f);legend();digest();
+    if(!manuallyPicked&&zoom===1)focusHighlight();else describe();
+  };
+}
+function pairText(d,highlight){
+  const rank=reference.rank;
+  const useFlow=layer==='current'||(highlight===rank.current&&highlight&&!rank.temp.includes(highlight));
+  const story=$('story'),strong=document.createElement('b');
+  if(useFlow){
+    strong.textContent=d.vector.toFixed(2)+' m/s';
+    const change=Comparison.bearing(d.p)!==Comparison.bearing(d.b)&&Math.min(Comparison.flow(d.p),Comparison.flow(d.b))>=.04;
+    const extra=change?'流向从常年的'+Comparison.bearing(d.b)+'转为向'+Comparison.bearing(d.p)+'。':'差值同时反映流速和流向。';
+    story.replaceChildren('这里的海流与常年相差约 ',strong,'。',highlight&&highlight===rank.current?'在 '+rank.count+' 个对比点中差异最大。':extra);
+  }else{
+    const near=Math.abs(d.temp)<.2,sign=d.temp>=0?'暖':'冷';
+    strong.className=near?'':d.temp>0?'hot':'cold';
+    strong.textContent=near?'接近常年':sign+' '+Math.abs(d.temp).toFixed(1)+' °C';
+    const extra=rank.temp.includes(highlight)?'在 '+rank.count+' 个对比点中，这里偏'+sign+'最明显。':
+      '海流矢量差约 '+d.vector.toFixed(2)+' m/s。';
+    story.replaceChildren(near?'这里的海温':'这里比常年 '+monthLabel()+'平均',strong,'。',extra);
+  }
+  for(const [i,row] of $('pair').querySelectorAll('tbody tr').entries()){
+    const p=i===0?d.p:d.b;
+    const entries=[p.t.toFixed(1),Comparison.flow(p).toFixed(2),Comparison.bearing(p)];
+    row.querySelectorAll('td').forEach((td,j)=>td.textContent=entries[j]);
+  }
 }
 function describe(){
   const {x,y}=pos,{lon,lat}=Atlas.geo(x,y),ocean=Atlas.wet(x,y);
   const p=field.src&&ocean?Atlas.sample(field.src,lon,lat):null;
+  const d=reference&&p?Comparison.at(field.src,reference.normal,x,y):null;
   $('pin').hidden=false;$('pin').style.left=x*100+'%';$('pin').style.top=y*100+'%';
-  $('region').textContent=index>=0?sites[index][2]:ocean?'海上的一点':'陆地';
+  $('region').textContent=index>=0?tour[index][2]:ocean?'海上的一点':'陆地';
+  $('counter').hidden=!reference||index<0;
+  $('counter').textContent=(index+1)+'/'+tour.length;
   $('coords').textContent=Math.abs(lat).toFixed(2)+'° '+(lat<0?'S':'N')+'   ·   '+Math.abs(lon).toFixed(2)+'° '+(lon<0?'W':'E');
-  $('story').textContent=index>=0?sites[index][3]:!ocean?'这里是陆地。点选有流线的海面，查看这个位置的洋流。':p?'沿着亮点的方向，看这里的海水正流向何方。':mode==='real'?'这个位置没有有效的近表层数据，请换一片海域。':mode==='loading'?'正在读取当天的海流和海温，当前流线是艺术预览。':'艺术流线只作意象展示，此处没有可供查询的历史读数。';
-  $('stats').hidden=!p;
+  $('pair').hidden=!d;
+  $('stats').hidden=!p||!!d;
+  if(d){
+    pairText(d,tour[index]?.[4]);return;
+  }
+  $('story').textContent=!ocean?'这里是陆地。点选有流线的海面，查看这个位置的洋流。':
+    p&&reference?'这里缺少常年参照，以下只显示当天的数据。':
+    index>=0?tour[index][3]:p?'沿着亮点的方向，看这里的海水正流向何方。':
+    mode==='real'?'这个位置没有有效的近表层数据，请换一片海域。':
+    mode==='loading'?'正在读取当天的海流和海温，当前流线是艺术预览。':'艺术流线只作意象展示，此处没有可供查询的历史读数。';
   if(p){
-    const speed=Math.hypot(p.u,p.v),angle=Math.atan2(p.u,p.v)*180/Math.PI;
-    const direction=['北','东北','东','东南','南','西南','西','西北'][Math.round((angle+360)/45)%8];
-    $('stats').textContent='约 '+p.t.toFixed(1)+' °C　'+(speed<.02?'流速很低':speed.toFixed(2)+' m/s　向'+direction);
+    const speed=Comparison.flow(p);
+    $('stats').textContent='约 '+p.t.toFixed(1)+' °C　'+(speed<.04?'流速很低':speed.toFixed(2)+' m/s　向'+Comparison.bearing(p));
   }
 }
-$('next').onclick=()=>choose(index+1);$('prev').onclick=()=>choose(index===-1?sites.length-1:index-1);
+$('next').onclick=()=>choose(index+1);$('prev').onclick=()=>choose(index===-1?tour.length-1:index-1);
+function resetComparison(){
+  reference=null;layer='day';tour=sites;manuallyPicked=false;
+  $('readout').classList.remove('paired');$('compare').hidden=true;
+}
+function showComparison(normal){
+  const rank=Comparison.ranked(field.src,normal),area=Comparison.distribution(field.src,normal);
+  const featured=[...new Set([...rank.temp,rank.current].filter(Boolean))];
+  const highlights=featured.map(p=>[p.x,p.y,p.name,'',p]);
+  const prev=tour[index];
+  tour=[...highlights,...sites.filter(s=>!featured.some(p=>Math.hypot(p.x-s[0],p.y-s[1])<.015))];
+  index=tour.indexOf(prev);
+  reference={normal,rank,area};
+  $('dataState').textContent='与 1993–2016 年的 '+monthLabel()+'平均相比';
+  $('readout').classList.add('paired');$('compare').hidden=false;$('retry').hidden=true;
+  digest();
+  if(!manuallyPicked&&zoom===1)focusHighlight();else describe();
+}
 function status(state,count=0){
   mode=state;
-  const historical=state==='real';
   const data={cover:'艺术预览',loading:'艺术预览',real:'GLORYS12V1 · 日均',early:'艺术演绎',late:'艺术演绎',error:'艺术演绎'};
   $('source').textContent=data[state];
-  $('dataState').textContent=({loading:'正在读取日均洋流 '+count+' / 6 · 当前为艺术预览',real:'当日表层洋流 · GLORYS12V1 再分析',early:'1993 年以前暂无数据 · 以下为艺术演绎',late:'超出已核实的数据日期 · 以下为艺术演绎',error:'当日数据暂不可用 · 以下为艺术演绎',cover:''})[state];
-  $('legendTitle').textContent=historical?'近表层位温 °C':'表层海温示意';
-  const ticks=historical?[0,8,16,24,32]:['冷','暖'];
-  document.querySelector('.ticks').replaceChildren(...ticks.map(t=>{const el=document.createElement('span');el.textContent=t;return el}));
-  $('retry').hidden=state!=='error';
+  $('dataState').textContent=({loading:'正在读取日均洋流 '+count+' / 6 · 当前为艺术预览',real:'正在对比常年 '+monthLabel()+'的海洋…',early:'1993 年以前暂无数据 · 艺术演绎，无法对比',late:'超出资料范围 · 艺术演绎，无法对比',error:'当日数据暂不可用 · 艺术演绎，无法对比',cover:''})[state];
+  legend();
+  $('retry').hidden=state!=='error';$('retry').textContent='重新加载历史数据';
   if(exploring)describe();
 }
 function cancel(){
@@ -147,17 +243,31 @@ function cancel(){
 async function query(){
   cancel();
   if(day<'1993-01-01'){status('early');return}
-  if(day>'2026-10-27'){status('late');return}
-  status('loading');
+  if(day>'2026-11-03'){status('late');return}
   const controller=request=new AbortController();
   timeout=setTimeout(()=>controller.abort(),90000);
+  const normal=Marine.loadNormal(day,controller.signal).catch(()=>null);
   try{
-    const src=await Marine.loadDay(day,controller.signal,k=>{if(controller===request&&!controller.signal.aborted)status('loading',k)});
+    if(!field.src){
+      status('loading');
+      const src=await Marine.loadDay(day,controller.signal,k=>{if(controller===request&&!controller.signal.aborted)status('loading',k)});
+      if(request!==controller||controller.signal.aborted)throw Error('取消');
+      render(Atlas.field(day,src));
+    }
+    status('real');
+    if($('print').open)proof();
+    const b=await normal;
     if(request!==controller)return;
-    render(Atlas.field(day,src));status('real');
+    if(!b||controller.signal.aborted)throw Error('参照数据不可用');
+    showComparison(b);
   }catch(err){
     if(request!==controller)return;
-    controller.abort();status('error');
+    controller.abort();
+    if(mode==='real'){
+      resetComparison();describe();
+      $('dataState').textContent='仅显示当天 · 暂未取得常年同月数据';
+      $('retry').hidden=false;$('retry').textContent='重试同月对比';
+    }else status('error');
   }finally{
     if(request===controller){clearTimeout(timeout);request=null;if($('print').open)proof()}
   }
@@ -183,7 +293,7 @@ function enter(ev){
   $('stage').className='explore';$('intro').hidden=true;
   $('readout').hidden=$('tools').hidden=false;
   if(field.date!==day||field.src)render(Atlas.field(day,null));
-  choose(0);query();stars();window.scrollTo(0,0);
+  resetComparison();choose(0,false);query();stars();window.scrollTo(0,0);
   if(!reduced)arrivalTimer=setTimeout(reveal,3650);else reveal();
 }
 $('birthday').onsubmit=enter;
@@ -192,7 +302,7 @@ function home(){
   document.querySelector('main').inert=false;document.querySelector('header').inert=false;
   cancel();clearTimeout(arrivalTimer);clearTimeout(exitTimer);exploring=false;
   $('arrival').hidden=$('readout').hidden=$('tools').hidden=$('pin').hidden=true;
-  $('intro').hidden=false;$('stage').className='home';fit();status('cover');
+  $('intro').hidden=false;$('stage').className='home';fit();resetComparison();status('cover');
   if(field.src||field.date!==defaultDay)render(Atlas.field(defaultDay,null));
   stars();window.scrollTo(0,0);
 }
@@ -247,7 +357,7 @@ map.onpointerup=e=>{
   touches.delete(e.pointerId);map.classList.remove('dragging');
   if(!drag&&exploring){
     const [x,y]=local(e);pos={x:Atlas.clamp(.5+(x-px)/zoom),y:Atlas.clamp(.5+(y-py)/zoom)};
-    index=-1;describe();scheduleNames();
+    index=-1;manuallyPicked=true;describe();scheduleNames();
   }
 };
 window.addEventListener('resize',()=>{stars();fit()});
@@ -283,7 +393,7 @@ function prepareDownload(real){
     }
     if(posterUrl)URL.revokeObjectURL(posterUrl);
     posterUrl=URL.createObjectURL(blob);
-    link.download='Ocean-Birthday-'+day+(real?'-GLORYS12':'-Art')+'.png';
+    link.download='Ocean-Birthday-'+day+(real?'-GLORYS12':'-Art')+(layer==='day'?'':'-'+layer)+'.png';
     link.href=posterUrl;link.setAttribute('aria-disabled','false');
     $('saveText').textContent='保存 PNG 海报';
     preview.onload=()=>{
@@ -316,7 +426,14 @@ function proof(){
   text('T H E   D A Y   Y O U   W E R E   B O R N',1090,220,21,'#a1f2db');
   text(day.replaceAll('-','.'),1080,348,103,'#f4f5f3',serif,625);
   text(real?'你出生那天的海洋':'给你的一片海',1090,426,43,'#f1f6f9',serif);
-  text(real?'日均表层洋流  ·  GLORYS12V1':'艺术演绎  ·  非历史流场',1090,486,26,'#aac1ca');
+  text(real?layers[layer].label+'  ·  GLORYS12V1':'艺术演绎  ·  非历史流场',1090,486,26,'#aac1ca');
+  if(reference){
+    const moving=layer==='current';
+    const share=moving?reference.area.current[2]:reference.area.temp[0]+reference.area.temp[2];
+    const summary=percent(share)+' 的可比海域'+(moving?'海流矢量差 ≥ 0.30 m/s':'海温相差至少 1 °C');
+    text('较 1993–2016 年 '+monthLabel()+'平均',1090,537,25,'#9ae9d4');
+    text(summary,1090,582,27,'#e5efef',590);
+  }
   const name=$('name').value.trim();
   text(name?'致  '+name:'致  那一天的你',112,1445,36,'#a1f2db',serif,452);
   text('愿你如洋流，',110,1547,55,'#f5f6f4',serif);
@@ -325,11 +442,11 @@ function proof(){
   c.fillStyle='#304047';c.fillRect(100,1860,1600,1);
   text('SPILHAUS   /   ONE CONNECTED OCEAN',100,1935,26,'#ccdee4');
   text(real?'Contains modified Copernicus Marine Service information  ·  WMTS':'程序生成的流线与配色，不代表当日海况。',100,2000,24,'#94a8b3');
-  text(real?'近表层位温  °C':'冷暖示意',1140,1935,28,'#cee1e6');
+  text(real?layers[layer].legend:'冷暖示意',1140,1935,28,'#cee1e6');
   const gradient=c.createLinearGradient(1140,0,1700,0);
-  for(const [v,hex] of Atlas.stops)gradient.addColorStop(v/32,hex);
+  for(const [v,hex] of Atlas.palettes[layer])gradient.addColorStop(v/32,hex);
   c.fillStyle=gradient;c.fillRect(1140,1964,560,9);
-  (real?['0','8','16','24','32']:['冷','暖']).forEach((n,i,arr)=>text(n,1140+530*i/(arr.length-1),2010,24,'#9fb5c0'));
+  (real?layers[layer].ticks:['冷','暖']).forEach((n,i,arr)=>text(n,1140+530*i/(arr.length-1),2010,24,'#9fb5c0'));
   prepareDownload(real);
 }
 $('poster').onclick=()=>{proof();$('print').showModal()};

@@ -12,6 +12,7 @@
 <script defer src="atlas.js"></script>
 <script defer src="assets/daily.js"></script>
 <script defer src="marine.js"></script>
+<script defer src="comparison.js"></script>
 <script defer src="assets/lettering.js"></script>
 <script defer src="names.js"></script>
 <script defer src="app.js"></script>
@@ -49,7 +50,7 @@
 <section id="intro" aria-labelledby="title">
 <div class="eyebrow"><span class="thread"></span>The day you were born</div>
 <h1 id="title">你出生那天<span>，</span><br>海流向何方<span>？</span></h1>
-<p class="lead">选择出生日期，看看那一天的全球表层洋流。</p>
+<p class="lead">选择出生日期，看看那天的海洋和平时有何不同。</p>
 <form id="birthday">
 <div class="date" role="group" aria-label="出生日期">
 <label><span id="yy">1993</span><small>年</small><svg><use href="#chev"/></svg><select id="year" aria-label="年"></select></label>
@@ -65,9 +66,26 @@
 <h2 id="dateTitle"></h2>
 <div id="dataState" role="status"></div>
 <button class="retry" id="retry" hidden>重新加载历史数据</button>
+<section id="compare" aria-label="与常年同月对比" hidden>
+<div id="layers" role="group" aria-label="地图图层">
+<button data-kind="day" aria-pressed="true">当日洋流</button>
+<button data-kind="temp" aria-pressed="false">冷暖差异</button>
+<button data-kind="current" aria-pressed="false">海流差异</button>
+</div>
+<div id="digest" aria-live="polite">
+<div id="summary"></div>
+<div id="strip" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="shares"><span></span><span></span><span></span></div>
+</div>
+</section>
 <article id="place">
-<div class="place-heading"><h3 id="region"></h3><div class="step"><button id="prev" aria-label="上一处海域">‹</button><button id="next" aria-label="下一处海域">›</button></div></div>
+<div class="place-heading"><h3 id="region"></h3><div class="step"><span id="counter" hidden></span><button id="prev" aria-label="上一处海域">‹</button><button id="next" aria-label="下一处海域">›</button></div></div>
 <div id="coords"></div><p id="story"></p><div id="stats" hidden></div>
+<table id="pair" aria-label="所选位置的近表层海温与海流" hidden>
+<thead><tr><th></th><th>海温 °C</th><th>流速 m/s</th><th>流向</th></tr></thead>
+<tbody><tr><th>当天</th><td></td><td></td><td></td></tr>
+<tr><th>常年同月</th><td></td><td></td><td></td></tr></tbody>
+</table>
 </article>
 <button class="primary" id="poster">制作纪念海报<svg><use href="#down"/></svg></button>
 </section>
@@ -93,9 +111,13 @@
 <div class="eyebrow"><span class="thread"></span>Behind the map</div>
 <h2 id="aboutTitle">只有一片海洋</h2>
 <p>试着找一找南极洲。它是地图中下方那块深色的陆地。Spilhaus 投影把切口尽量留在陆地上，让你能沿着南极绕极流，穿过三个大洋再回到原点。</p>
-<h3>如何读图</h3><p>亮点沿海流方向移动，颜色从冷紫到暖橙。进入地图后，点选海面可查看当地信息，滚轮或双指可缩放。动画加快了流动，展示的是同一天的流场，不能据此推算漂流距离。</p>
+<h3>如何读图</h3><p>亮点始终沿当天的流向移动。「当日洋流」用冷紫到暖橙表示海温。进入地图后，点选海面可查看当地信息，滚轮或双指可缩放。动画加快了流动，展示的是同一天的流场，不能据此推算漂流距离。</p>
 <p>暖白色小薇体标出陆地，浅青色毛笔字标出海洋。放大地图可以看到部分岛屿与海域。右上角的「地名」开关也决定纪念海报是否显示七大洲和五大洋。</p>
-<h3>那一天的数据从哪里来</h3><p>历史模式使用 Copernicus Marine 的 <a href="https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/description" target="_blank" rel="noopener noreferrer">GLORYS12V1</a> 日均再分析，取最接近海面的流速分量和位温。网页从 WMTS 色标近似还原数值并插值，适合可视化欣赏。本版接入 1993 年 1 月 1 日至 2026 年 10 月 27 日的日均图层。</p>
+<h3>怎样看出这一天的不同</h3>
+<p>「常年」取自 GLORYS12V1 的 <a href="https://documentation.marine.copernicus.eu/PUM/CMEMS-GLO-PUM-001-030.pdf" target="_blank" rel="noopener noreferrer">1993–2016 年同月气候平均</a>。例如，6 月 25 日与这 24 年的 6 月平均比较。这个差值描述偏离程度，无法单独判断是否破纪录。</p>
+<p>「冷暖差异」用当天近表层位温减去常年同月值，蓝色偏冷，橙红偏暖。「海流差异」用两组东、北分量之差计算矢量差的大小，颜色越暖，差异越大。即使流速相同，方向改变也会产生差异。表中常年流速是平均流矢量的长度，流速低于 0.04 m/s 时不判方向。</p>
+<p>比例按全球两组数据都有值的海域面积估算，按纬度加权。1 °C 和 0.30 m/s 是读图分界。箭头可浏览从 42 个固定位置中挑出的冷暖与海流差异，以及五处导览点。选点只代表该位置，排名仅限有效对比点。</p>
+<h3>那一天的数据从哪里来</h3><p>历史模式使用 Copernicus Marine 的 <a href="https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/description" target="_blank" rel="noopener noreferrer">GLORYS12V1</a> 日均再分析，取最接近海面的流速分量和位温。网页从 WMTS 色标近似还原数值并插值，适合可视化欣赏。本版接入 1993 年 1 月 1 日至 2026 年 11 月 3 日的日均图层。</p>
 <p>首页、资料范围外及历史数据暂不可用时展示程序生成的艺术流线，画面和海报会标明模式。姓名仅在本机绘制海报时使用。历史查询会向 Copernicus 发送所选日期。</p>
 <small>含经处理的欧盟 Copernicus Marine Service 信息<br>海岸线 Natural Earth · 投影 PROJ Spilhaus</small>
 </dialog>

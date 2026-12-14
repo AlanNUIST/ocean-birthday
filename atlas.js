@@ -39,11 +39,18 @@ const Atlas = (() => {
     return {lon:Math.atan2(b,a)/rad,lat:Math.atan2(c,h)/rad,e:e/m,n:north/m};
   }
   const stops=[[0,'#9d56fa'],[4,'#754bf8'],[8,'#4669ff'],[12,'#299dff'],[16,'#16d7ef'],[19,'#16e3bb'],[22,'#7fe077'],[24.5,'#eed955'],[27,'#ffa32d'],[29,'#ff641e'],[32,'#ff392c']];
-  const ramp=Array.from({length:129},(_,i)=>{
+  // All palettes are parametrized on [0,32], with 129 drawable colours.
+  const palettes={
+    day:stops,
+    temp:[[0,'#7154ff'],[6,'#318dff'],[11,'#41c9ef'],[16,'#607187'],[21,'#f9b167'],[26,'#ff6843'],[32,'#ff3659']],
+    current:[[0,'#43547a'],[4,'#377db1'],[8,'#18c2cd'],[12,'#86e9ba'],[18,'#f4d664'],[24,'#ff893f'],[32,'#ff4663']]
+  };
+  const makeRamp=stops=>Array.from({length:129},(_,i)=>{
     const val=i/4, b=stops.findIndex(([v])=>val<=v),[t1,c1]=stops[Math.max(b-1,0)],[t2,c2]=stops[b];
     const f=(val-t1)/(t2-t1||1);
     return [1,3,5].map(k=>Math.round(parseInt(c1.slice(k,k+2),16)*(1-f)+parseInt(c2.slice(k,k+2),16)*f));
   });
+  const ramps=Object.fromEntries(Object.entries(palettes).map(([key,colors])=>[key,makeRamp(colors)]));
   const css=(col,a)=>'rgba('+col.join(',')+','+a+')';
   const viridis=bytes(palette), lookup=new Map();
   function decode(data){
@@ -100,7 +107,8 @@ const Atlas = (() => {
     }
     return a;
   }
-  function field(date,src,N=720){
+  function field(date,src,N=720,kind='day',normal=null){
+    if(!ramps[kind]||(kind!=='day'&&(!normal||!src)))throw Error('缺少对照流场');
     const length=N*N, dx=new Float32Array(length),dy=new Float32Array(length),color=new Uint8Array(length);
     const seed=seedFor(date),a=src?null:texture(seed,N),month=+date.slice(5,7);
     const seasonal=4*Math.sin((month-4)/6*Math.PI);
@@ -114,6 +122,12 @@ const Atlas = (() => {
         const p=sample(src,lon,lat);
         if(!p)continue;
         vx=p.u*e+p.v*n; vy=p.u*n-p.v*e;temp=p.t;
+        if(kind!=='day'){
+          const b=sample(normal,lon,lat);
+          if(!b)continue;
+          // Keep the selected day's velocity. Only the colour changes.
+          temp=kind==='temp'?16+(p.t-b.t)*16/3:Math.hypot(p.u-b.u,p.v-b.v)*40;
+        }
       }else{
         const abs=Math.abs(lat-seasonal);
         const zonal= .33*Math.exp(-(((lat+53)/7)**2))-.22*Math.exp(-((abs/12)**2))+.10*Math.cos((abs-42)*.14);
@@ -127,7 +141,7 @@ const Atlas = (() => {
       dx[k]=vx*rate;dy[k]=vy*rate;color[k]=Math.round(clamp(temp*4,0,128));count++;
     }
     if(count<length*.22)throw new Error('海洋数据覆盖不足');
-    return {N,dx,dy,color,seed,date,src};
+    return {N,dx,dy,color,seed,date,src,kind};
   }
   function move(F,x,y,out){
     const {N,dx,dy}=F,u=x*(N-1),v=y*(N-1),i=u|0,j=v|0,k=i+j*N;
@@ -142,7 +156,7 @@ const Atlas = (() => {
     const a=[0,0,0],b=[0,0,0];
     c.clearRect(0,0,S,S);
     c.lineJoin=c.lineCap='round';
-    const inks=ramp.map(col=>css(col,1));
+    const inks=ramps[F.kind].map(col=>css(col,1));
     for(let line=0;line<num;line++){
       let x=r(),y=r(); if(!move(F,x,y,a))continue;
       const col=a[2], max=12+Math.floor(41*r()),f=r();
@@ -154,6 +168,9 @@ const Atlas = (() => {
         x+=b[0]*step;y+=b[1]*step;
         if(!move(F,x,y,a))break;
         c.lineTo(x*S,y*S);
+        if(F.kind!=='day'&&j%4===3&&j<max-1){
+          c.stroke();c.strokeStyle=inks[a[2]];c.beginPath();c.moveTo(x*S,y*S);
+        }
       }
       c.stroke();
     }
@@ -161,7 +178,7 @@ const Atlas = (() => {
   }
   function particles(canvas,F,count){
     const ctx=canvas.getContext('2d'),S=canvas.width, r=random(F.seed+92),v=[0,0,0];
-    const p=new Float32Array(count*3),ink=ramp.map(rgb=>css(rgb.map(x=>Math.round(x*.77+58)),.69));
+    const p=new Float32Array(count*3),ink=ramps[F.kind].map(rgb=>css(rgb.map(x=>Math.round(x*.77+58)),.69));
     ctx.lineCap='round';
     return function frame(dt){
       ctx.globalCompositeOperation='destination-out';
@@ -179,5 +196,5 @@ const Atlas = (() => {
       }
     };
   }
-  return {geo,wet,sample,decode,stops,field,draw,particles,random,clamp,move};
+  return {geo,wet,sample,decode,stops,palettes,field,draw,particles,random,clamp,move};
 })();

@@ -1,7 +1,7 @@
 """Preload a public example and GLORYS12 monthly normals for GitHub Pages."""
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import base64, datetime, hashlib, json, os, re, sys, time, urllib.request
+import base64, datetime, hashlib, json, os, sys, time, urllib.request
 
 ROOT=Path(__file__).resolve().parents[1]
 DAY=datetime.date.fromisoformat(sys.argv[1] if len(sys.argv)>1 else '1993-06-25').isoformat()
@@ -23,11 +23,7 @@ def tile(dataset,date,key):
                 raise ValueError(f'unexpected tile {key} ({len(data)} bytes)')
             return base64.b64encode(data).decode()
         except Exception:
-            if i:
-                err=sys.exc_info()[1]
-                if getattr(err,'code',0)==400:
-                    print('WMTS date check',date,key,err.read(320),flush=True)
-                raise
+            if i:raise
             time.sleep(1)
 
 def load(executor,dataset,date):
@@ -46,17 +42,6 @@ def save(days,urls):
     code+='const DAILY_CACHE='+json.dumps(days)+';\nconst CLIMATE_URLS='+json.dumps(urls)+';\n'
     (ROOT/'assets'/'daily.js').write_text(code)
 
-def inspect_calendar(dataset):
-    service='https://wmts.marine.copernicus.eu/teroWmts/GLOBAL_MULTIYEAR_PHY_001_030/cmems_mod_glo_phy_my_0.083deg'
-    try:
-        with urllib.request.urlopen(service+dataset+'?request=GetCapabilities&service=WMTS',timeout=12) as response:
-            meta=response.read().decode()
-        dates=sorted(set(re.findall(r'20[0-9]{2}-[01][0-9]-[0-3][0-9]T[0-9:.]+Z',meta)))
-        print('Calendar',dataset,len(dates),dates[:12],dates[-1:],flush=True)
-        print('Time dimension',re.findall('.{0,26}2004-01-.{0,80}',meta)[:2],flush=True)
-    except Exception as exc:
-        print('Calendar unavailable',exc,flush=True)
-
 def main():
     start=time.monotonic()
     with ThreadPoolExecutor(max_workers=3) as executor:
@@ -65,8 +50,6 @@ def main():
         urls={}
         save(days,urls)
         if not os.getenv('GITHUB_ACTIONS'):return
-        inspect_calendar(NORMAL)
-        inspect_calendar(DAILY)
         folder=ROOT/'dist'/'pages'/'climate'
         folder.mkdir(parents=True,exist_ok=True)
         first=int(DAY[5:7])
@@ -74,7 +57,9 @@ def main():
             if time.monotonic()-start>163:break
             month=f'{(first-1+offset)%12+1:02}'
             # 2004 indexes the twelve monthly means in the catalogue.
-            tiles=load(executor,NORMAL,'2004-'+month+'-16')
+            # An exact lower-bound request can be rejected. Jan 2 still
+            # selects the nearest time coordinate, Jan 1, by a wide margin.
+            tiles=load(executor,NORMAL,'2004-'+month+('-02' if month=='01' else '-01'))
             if not tiles:continue
             raw=json.dumps(tiles,separators=(',',':')).encode()
             file=f'{month}.{hashlib.sha256(raw).hexdigest()[:12]}.json'

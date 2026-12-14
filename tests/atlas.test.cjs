@@ -71,6 +71,14 @@ test('Loads six consistent tiles in the right hemispheres and reuses the date',a
     assert.ok(Number.isNaN(f.vo.at(-1)));
     assert.equal(await M.loadDay('2001-01-01',signal,()=>{}),f);
     assert.equal(calls.length,6);
+    const feb=await M.loadNormal('2000-02-29',signal);
+    assert.notEqual(feb,f);assert.equal(calls.length,12);
+    assert.equal(calls[6].searchParams.get('TIME'),'2004-02-01');
+    assert.match(calls[6].searchParams.get('LAYER'),/climatology_P1M-m_202311/);
+    assert.equal(await M.loadNormal('2019-02-08',signal),feb);assert.equal(calls.length,12);
+    await M.loadNormal('2003-01-31',signal);await M.loadNormal('1996-12-31',signal);
+    assert.equal(calls[12].searchParams.get('TIME'),'2004-01-02');
+    assert.equal(calls[18].searchParams.get('TIME'),'2004-12-01');
   }finally{URL.createObjectURL=original}
 });
 const letteringSource=['assets/lettering.js','names.js'].map(x=>readFileSync(join(__dirname,'..',x),'utf8')).join('\n');
@@ -117,4 +125,48 @@ test('The full map stays legible and regional labels follow the viewport and avo
   }finally{
     if(original===undefined)delete global.Path2D;else global.Path2D=original;
   }
+});
+
+const C=vm.runInThisContext(readFileSync(join(__dirname,'..','comparison.js'),'utf8')+';Comparison');
+const grid=(w,h,u=.1,v=0,t=21)=>{
+  const arr=n=>new Float32Array(w*h).fill(n);
+  return {w,h,uo:arr(.5+u/3),vo:arr(.5+v/3),thetao:arr((t+2)/36)};
+};
+test('Area shares use latitude weights and exclude missing values in either layer',()=>{
+  const a=grid(2,3),b=grid(2,3);
+  a.thetao[0]+=2/36;a.thetao[2]-=2/36;
+  b.uo[5]=NaN;a.vo[4]=NaN;
+  a.uo[3]+=.4/3;
+  const r=C.distribution(a,b);
+  approx(r.temp[0],2/6);approx(r.temp[2],1/6);approx(r.temp[1],3/6);
+  approx(r.current[2],2/6);approx(r.mean,-1/3);
+  assert.throws(()=>C.distribution(a,grid(4,2)),/不一致/);
+  b.vo.fill(NaN);assert.throws(()=>C.distribution(a,b),/不足/);
+});
+test('A reversed current at equal speed is a vector departure, not a speed increase',()=>{
+  const p={u:-.35,v:0,t:21},b={u:.35,v:0,t:23};
+  assert.equal(C.flow(p),C.flow(b));approx(C.difference(p,b).vector,.7);
+  assert.equal(C.difference(p,b).temp,-2);
+  assert.equal(C.bearing(p),'西');assert.equal(C.bearing(b),'东');assert.equal(C.bearing({u:.01,v:.01}),'微弱');
+});
+test('Anomaly palettes retain the selected-day motion and center temperature on zero',()=>{
+  const a=grid(8,4),b=grid(8,4,-.1,0,19.5);
+  const run=(kind,base)=>A.field('2000-02-29',a,110,kind,base);
+  const actual=run('day'),warm=run('temp',b),flow=run('current',b),neutral=run('temp',a);
+  assert.deepEqual(warm.dx,actual.dx);assert.deepEqual(flow.dy,actual.dy);
+  const k=actual.dx.findIndex(x=>x!==0);
+  assert.equal(warm.color[k],96);assert.equal(neutral.color[k],64);assert.equal(flow.color[k],32);
+  assert.throws(()=>run('temp'),/缺少/);assert.throws(()=>A.field('1992-06-25',null,110,'current',b),/缺少/);
+});
+test('42 ocean stops, no artificial ranking on a day matching the reference',()=>{
+  assert.equal(C.stations.length,42);
+  for(const [name,x,y] of C.stations)assert.equal(A.wet(x,y),1,name);
+  const a=grid(360,180),b=grid(360,180);
+  const even=C.ranked(a,b);
+  assert.equal(even.count,42);assert.equal(even.temp.length,0);assert.ok(!even.current);
+  for(let x=292;x<=295;x++)for(let y=74;y<=77;y++){
+    a.thetao[y*360+x]+=2/36;
+    a.uo[y*360+x]-=.4/3;
+  }
+  const pick=C.ranked(a,b);assert.equal(pick.temp[0].name,'南海中部');assert.equal(pick.current.name,'南海中部');
 });
