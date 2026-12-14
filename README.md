@@ -4,6 +4,8 @@
 
 从生日出发，沿着南极绕极流，重新认识连成一片的世界海洋。首页以艺术流线展示海洋轮廓。选好日期后，涟漪散开，地图切换到当天的日均再分析图层。可选取海上位置、切换五处导览点、缩放或暂停动画，并制作带署名的 PNG 海报。
 
+右上角的「地名」控制地图和海报上的标注。全图标出七大洲、五大洋，放大后逐步显示岛屿与区域海域。陆地采用[站酷小薇体](https://github.com/google/fonts/tree/main/ofl/zcoolxiaowei)，海洋采用[马善政毛笔楷书](https://github.com/google/fonts/tree/main/ofl/mashanzheng)。字形以矢量轮廓随网页加载，遵循 [SIL OFL 1.1](assets/lettering-license.txt)。
+
 ## 数据与边界
 
 - 海岸线使用 QGIS 随附的 Natural Earth 1:10m 简化面数据，栅格化为海陆掩膜。用 [PROJ Spilhaus](https://proj.org/en/stable/operations/projections/spilhaus.html) 默认 WGS84 参数反算球面坐标，用局部基向量旋转流向。陆地面积与形状存在投影变形。
@@ -28,3 +30,5 @@ GitHub Pages 选择 GitHub Actions 作为发布来源。推送至 main 或手动
 如需更换预缓存日期，可运行 `python3 tools/cache_day.py 2000-02-29`。缓存内容会随站点公开。生成独立文件可运行 `python3 tools/standalone.py`，默认输出 dist/Ocean-Birthday.html。
 
 投影查找表已提交，不需要每次重算。若更新海岸数据，安装 numpy、pillow、matplotlib、geopandas 与使用 PROJ 9.6 以上的 pyproj，再执行 `python3 tools/build_grid.py path/to/world_map.gpkg`，输入文件需含 EPSG:4326 的 countries 面图层。
+
+地名位置保存在 names.js，坐标为 Spilhaus 正方形从左上角开始的千分比。增补地名时，将新用字加入 tools/lettering.py 对应的字符集，安装 fonttools 后执行 `python3 tools/lettering.py ZCOOLXiaoWei-Regular.ttf MaShanZheng-Regular.ttf` 即可重建字形。

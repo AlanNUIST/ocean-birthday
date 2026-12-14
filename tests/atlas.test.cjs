@@ -73,3 +73,27 @@ test('Loads six consistent tiles in the right hemispheres and reuses the date',a
     assert.equal(calls.length,6);
   }finally{URL.createObjectURL=original}
 });
+const letteringSource=['assets/lettering.js','names.js'].map(x=>readFileSync(join(__dirname,'..',x),'utf8')).join('\n');
+const {N,L}=vm.runInThisContext(letteringSource+';({N:MapNames,L:Lettering})');
+test('All anchors match the land mask and use glyphs from their own typeface',()=>{
+  for(const [kind,places] of Object.entries(N.sites)){
+    const main=places.filter(place=>!place[5]);
+    assert.equal(main.length,kind==='land'?7:5);
+    for(const [name,x,y] of places){
+      assert.equal(A.wet(x/1000,y/1000),Number(kind==='ocean'),name);
+      for(const ch of name)assert.match(L[kind][ch][2],/^M/,ch);
+    }
+  }
+  assert.notEqual(L.land['洋'][2],L.ocean['洋'][2]);
+});
+test('Geographic controls for labels in Spilhaus coordinates',()=>{
+  const controls={'北美洲':[-94,50],'南美洲':[-59,-14.6],'欧洲':[26.3,53.4],'非洲':[20,9.8],
+    '亚洲':[96.3,44.9],'大洋洲':[131.3,-24.7],'南极洲':[67.4,-86.2],
+    '大西洋':[-33,24.1],'北冰洋':[151.6,88.1],'太平洋':[-167,8.1],'印度洋':[76.3,-18.1],
+    '南大洋':[-105.1,-63],'南海':[114,14]};
+  for(const [name,[lon,lat]] of Object.entries(controls)){
+    const [,x,y]=[...N.sites.land,...N.sites.ocean].find(p=>p[0]===name);
+    const p=A.geo(x/1000,y/1000);
+    approx(p.lon,lon,.15);approx(p.lat,lat,.15);
+  }
+});

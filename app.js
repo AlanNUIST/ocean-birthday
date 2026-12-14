@@ -45,6 +45,31 @@ const palette='linear-gradient(90deg,'+Atlas.stops.map(([v,color])=>color+' '+v/
 document.querySelector('.bar').style.background=palette;
 let field,animate,exploring=false,paused=reduced,last=0,day=defaultDay,mode='cover',request,timeout,arrivalTimer,exitTimer;
 let pos={x:.4,y:.6},zoom=1,px=0,py=0;
+let showNames=true,pendingNames=0;
+function paintNames(){
+  pendingNames=0;
+  const layer=$('mapNames');
+  layer.hidden=!showNames;
+  if(!showNames)return;
+  const side=$('map').getBoundingClientRect().width;
+  if(!side)return;
+  const resolution=Math.min(3000,Math.round(side*Math.max(2,window.devicePixelRatio||1)));
+  if(layer.width!==resolution||layer.height!==resolution)layer.width=layer.height=resolution;
+  const ctx=layer.getContext('2d');
+  ctx.setTransform(resolution/side,0,0,resolution/side,0,0);
+  ctx.clearRect(0,0,side,side);
+  const labels=MapNames.draw(ctx,side,{zoom,px,py,pin:exploring?pos:null});
+  layer.setAttribute('aria-label',labels.map(site=>site.name).join('、')||'当前范围无地名');
+}
+function scheduleNames(){
+  if(!pendingNames)pendingNames=requestAnimationFrame(paintNames);
+}
+$('toggleNames').onclick=()=>{
+  showNames=!showNames;
+  $('toggleNames').setAttribute('aria-pressed',String(showNames));
+  $('toggleNames').title=showNames?'隐藏地名':'显示地名';
+  scheduleNames();
+};
 function render(f){
   field=f;
   const stream=$('streams'),glow=$('glow'),m=$('motion');
@@ -169,6 +194,7 @@ function apply(){
   $('frame').style.transform='translate('+px*100+'%,'+py*100+'%) scale('+zoom+')';
   $('pin').style.scale=1/zoom;$('pin').style.transformOrigin='0 0';
   $('map').style.overflow=zoom>1?'hidden':'visible';
+  scheduleNames();
 }
 function fit(){zoom=1;px=py=0;apply()}
 function scale(next,x=0,y=0){
@@ -211,7 +237,7 @@ map.onpointerup=e=>{
   touches.delete(e.pointerId);map.classList.remove('dragging');
   if(!drag&&exploring){
     const [x,y]=local(e);pos={x:Atlas.clamp(.5+(x-px)/zoom),y:Atlas.clamp(.5+(y-py)/zoom)};
-    index=-1;describe();
+    index=-1;describe();scheduleNames();
   }
 };
 window.addEventListener('resize',()=>{stars();fit()});
@@ -267,6 +293,11 @@ function proof(){
   }
   c.drawImage($('streams'),55,98,1690,1690);
   c.globalCompositeOperation='screen';c.drawImage($('motion'),55,98,1690,1690);c.globalCompositeOperation='source-over';
+  if(showNames){
+    c.save();c.translate(55,98);
+    MapNames.draw(c,1690,{poster:true});
+    c.restore();
+  }
   function text(str,x,y,size,color='#f5f6f4',font='Arial, "PingFang SC",sans-serif',max=1540){
     c.fillStyle=color;c.font=size+'px '+font;c.fillText(str,x,y,max);
   }
@@ -324,4 +355,4 @@ $('sound').onclick=async()=>{
     $('sound').setAttribute('aria-pressed',String(on));$('sound').title=on?'关闭海浪声':'播放海浪声';
   }catch{$('sound').title='此设备无法播放声音';$('sound').disabled=true}
 };
-stars();pauseUI();render(Atlas.field(defaultDay,null));requestAnimationFrame(tick);
+stars();pauseUI();render(Atlas.field(defaultDay,null));paintNames();requestAnimationFrame(tick);

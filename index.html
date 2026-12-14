@@ -12,6 +12,8 @@
 <script defer src="atlas.js"></script>
 <script defer src="assets/daily.js"></script>
 <script defer src="marine.js"></script>
+<script defer src="assets/lettering.js"></script>
+<script defer src="names.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -28,6 +30,7 @@
 <header>
 <button class="brand" id="home" aria-label="潮生，返回首页"><img src="assets/mark.svg" width="39" height="39" alt=""><b>潮生</b><span>Ocean Birthday</span></button>
 <div class="nav">
+<button id="toggleNames" aria-pressed="true" title="隐藏地名" aria-controls="mapNames"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q6 5 12 5T22 12Q18 19 12 19T2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3 21 21"/></svg>地名</button>
 <button id="sound" aria-pressed="false" aria-label="海浪声" title="播放海浪声"><i class="soundbars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></i><span>海浪声</span></button>
 <span class="divider"></span>
 <button id="info">关于地图<svg class="external" viewBox="0 0 16 16"><path d="M3 13 13 3M4 3h9v9"/></svg></button>
@@ -41,6 +44,7 @@
 <canvas id="motion" aria-hidden="true" width="1250" height="1250"></canvas>
 <span class="pin" aria-hidden="true" id="pin" hidden></span>
 </div>
+<canvas id="mapNames" role="img" aria-label="大洲与海洋地名"></canvas>
 </section>
 <section id="intro" aria-labelledby="title">
 <div class="eyebrow"><span class="thread"></span>The day you were born</div>
@@ -90,6 +94,7 @@
 <h2 id="aboutTitle">只有一片海洋</h2>
 <p>试着找一找南极洲。它是地图中下方那块深色的陆地。Spilhaus 投影把切口尽量留在陆地上，让你能沿着南极绕极流，穿过三个大洋再回到原点。</p>
 <h3>如何读图</h3><p>亮点沿海流方向移动，颜色从冷紫到暖橙。进入地图后，点选海面可查看当地信息，滚轮或双指可缩放。动画加快了流动，展示的是同一天的流场，不能据此推算漂流距离。</p>
+<p>暖白色小薇体标出陆地，浅青色毛笔字标出海洋。放大地图可以看到部分岛屿与海域。右上角的「地名」开关也决定纪念海报是否显示七大洲和五大洋。</p>
 <h3>那一天的数据从哪里来</h3><p>历史模式使用 Copernicus Marine 的 <a href="https://data.marine.copernicus.eu/product/GLOBAL_MULTIYEAR_PHY_001_030/description" target="_blank" rel="noopener noreferrer">GLORYS12V1</a> 日均再分析，取最接近海面的流速分量和位温。网页从 WMTS 色标近似还原数值并插值，适合可视化欣赏。本版接入 1993 年 1 月 1 日至 2026 年 10 月 27 日的日均图层。</p>
 <p>首页、资料范围外及历史数据暂不可用时展示程序生成的艺术流线，画面和海报会标明模式。姓名仅在本机绘制海报时使用。历史查询会向 Copernicus 发送所选日期。</p>
 <small>含经处理的欧盟 Copernicus Marine Service 信息<br>海岸线 Natural Earth · 投影 PROJ Spilhaus</small>

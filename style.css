@@ -17,7 +17,13 @@ header{top:var(--top)}header button{pointer-events:auto;text-shadow:0 1px 9px #0
 [aria-pressed="true"] .soundbars i{animation:sound .7s infinite alternate ease-in-out}
 @keyframes sound{from{transform:scaleY(.25)}to{transform:scaleY(1.4)}}
 #map{position:absolute;left:68%;top:50.5%;width:var(--side);height:var(--side);transform:translate(-50%,-50%);z-index:-1;user-select:none;-webkit-user-select:none;transition:opacity .7s}
-#frame,#frame canvas{position:absolute;width:100%;height:100%;inset:0}
+#toggleNames{gap:7px}
+#toggleNames[aria-pressed="true"] svg{color:var(--mint)}
+#toggleNames[aria-pressed="true"] .slash{display:none}
+#toggleNames[aria-pressed="false"]:not(:hover){color:var(--muted)}
+#frame,#frame canvas,#mapNames{position:absolute;width:100%;height:100%;inset:0}
+#mapNames{z-index:1;pointer-events:none}
+.home #mapNames{animation:appear 1.15s .75s both}
 #frame{transform-origin:center;will-change:transform;animation:emerge 2.4s cubic-bezier(.19,.75,.14,1) both}
 #glow{filter:blur(12px);opacity:.34}#motion{mix-blend-mode:screen}
 @keyframes emerge{0%{opacity:.05;scale:.89;filter:blur(8px)}65%{opacity:1;filter:none}100%{scale:1}}
@@ -86,7 +92,7 @@ dialog a{color:var(--mint)}dialog small{display:block;font-size:11px;color:#8ea0
  :root{--pad:6vw;--side:min(94vw,50svh)}
  #stage{height:auto;min-height:100svh;display:flex;flex-direction:column;--top:21px}
  header,footer{position:relative;left:auto;right:auto;top:auto;bottom:auto;margin:0 var(--pad)}
- header{padding-top:var(--top)}.brand{gap:10px}.brand b{font-size:21px}.brand span{display:none}.brand img{width:32px;height:32px}.nav{gap:16px;font-size:12px}.nav button{min-height:36px}.nav #sound span{display:none}
+ header{padding-top:var(--top)}.brand{gap:10px}.brand b{font-size:21px}.brand span{display:none}.brand img{width:32px;height:32px}.nav{gap:12px;font-size:12px}.nav button{min-height:36px;gap:6px}.nav #sound span{display:none}
  main{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:9px 0 30px}
  #map{position:relative;left:auto;top:auto;transform:none;flex:none;margin:4px auto 8px}
  #intro,#readout{position:relative;left:auto;top:auto;transform:none;text-align:center;margin:0;width:min(89vw,460px)}
