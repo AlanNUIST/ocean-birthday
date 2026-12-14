@@ -97,3 +97,24 @@ test('Geographic controls for labels in Spilhaus coordinates',()=>{
     approx(p.lon,lon,.15);approx(p.lat,lat,.15);
   }
 });
+test('The full map stays legible and regional labels follow the viewport and avoid controls',()=>{
+  const original=global.Path2D;
+  global.Path2D=class {};
+  const noop=()=>{};
+  const context={save:noop,restore:noop,rotate:noop,translate:noop,scale:noop,stroke:noop,fill:noop,
+    getTransform:()=>({a:1,b:0})};
+  try{
+    for(const side of [240,366,675,1690]){
+      assert.equal(N.draw(context,side,{poster:side===1690}).length,12);
+    }
+    const camera={zoom:2.7,px:-.47,py:.1};
+    const sea=N.draw(context,688,camera).find(s=>s.name==='南海');
+    approx(sea.x,688*(.5-.47+2.7*.21));
+    approx(sea.y,688*(.5+.1-2.7*.142));
+    const blocked=N.draw(context,688,{...camera,avoid:[sea]});
+    assert.ok(!blocked.some(s=>s.name==='南海'));
+    assert.ok(blocked.some(s=>s.name==='菲律宾海'));
+  }finally{
+    if(original===undefined)delete global.Path2D;else global.Path2D=original;
+  }
+});

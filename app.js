@@ -36,7 +36,7 @@ function stars(){
   for(const [r,a,b] of [[.48,3.9,5.70],[.48,1.64,3.08],[.54,4.02,5.68],[.54,1.98,3.19]]){
     c.strokeStyle='rgba(143,187,206,.11)';c.beginPath();c.arc(cx,cy,side*r,a,b);c.stroke();
   }
-  for(const [x,y] of [[.045,.16],[.72,.124],[.151,.83],[.957,.905],[.062,.61]]){
+  for(const [x,y] of [[.042,.085],[.72,.124],[.151,.83],[.957,.905],[.062,.61]]){
     const a=rect.left+x*side,b=rect.top+y*side;
     c.strokeStyle='#9fc9d580';c.beginPath();c.moveTo(a-4,b);c.lineTo(a+4,b);c.moveTo(a,b-4);c.lineTo(a,b+4);c.stroke();
   }
@@ -51,14 +51,23 @@ function paintNames(){
   const layer=$('mapNames');
   layer.hidden=!showNames;
   if(!showNames)return;
-  const side=$('map').getBoundingClientRect().width;
+  const bounds=$('map').getBoundingClientRect(),side=bounds.width;
   if(!side)return;
+  // Floating desktop controls cover parts of the map when panning.
+  const avoid=[];
+  if(zoom>1&&!small.matches){
+    for(const el of document.querySelectorAll('.nav,.key,#tools')){
+      const r=el.getBoundingClientRect();
+      avoid.push({x:r.left-bounds.left+r.width/2,y:r.top-bounds.top+r.height/2,
+        hw:r.width/2+7,hh:r.height/2+7});
+    }
+  }
   const resolution=Math.min(3000,Math.round(side*Math.max(2,window.devicePixelRatio||1)));
   if(layer.width!==resolution||layer.height!==resolution)layer.width=layer.height=resolution;
   const ctx=layer.getContext('2d');
   ctx.setTransform(resolution/side,0,0,resolution/side,0,0);
   ctx.clearRect(0,0,side,side);
-  const labels=MapNames.draw(ctx,side,{zoom,px,py,pin:exploring?pos:null});
+  const labels=MapNames.draw(ctx,side,{zoom,px,py,pin:exploring?pos:null,avoid});
   layer.setAttribute('aria-label',labels.map(site=>site.name).join('、')||'当前范围无地名');
 }
 function scheduleNames(){
@@ -194,6 +203,7 @@ function apply(){
   $('frame').style.transform='translate('+px*100+'%,'+py*100+'%) scale('+zoom+')';
   $('pin').style.scale=1/zoom;$('pin').style.transformOrigin='0 0';
   $('map').style.overflow=zoom>1?'hidden':'visible';
+  $('stage').classList.toggle('zoomed',zoom>1);
   scheduleNames();
 }
 function fit(){zoom=1;px=py=0;apply()}

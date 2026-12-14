@@ -22,7 +22,7 @@ const MapNames=(()=>{
   };
   const paths=new Map();
   const clamp=v=>Math.min(1,Math.max(0,v));
-  function draw(ctx,side,{zoom=1,px=0,py=0,pin=null,poster=false}={}){
+  function draw(ctx,side,{zoom=1,px=0,py=0,pin=null,poster=false,avoid=[]}={}){
     const compact=side<510, unit=side/1000;
     const visible=[];
     for(const [kind,items] of Object.entries(sites)){
@@ -40,7 +40,8 @@ const MapNames=(()=>{
         const hh=Math.abs(Math.sin(angleRad))*half+Math.abs(Math.cos(angleRad))*size*.55;
         const edge=Math.min(x-hw,side-x-hw,y-hh,side-y-hh);
         if(edge<0)continue;
-        if(visible.some(b=>Math.abs(b.x-x)<b.hw+hw+3&&Math.abs(b.y-y)<b.hh+hh+3))continue;
+        const overlaps=b=>Math.abs(b.x-x)<b.hw+hw+3&&Math.abs(b.y-y)<b.hh+hh+3;
+        if(visible.some(overlaps)||avoid.some(overlaps))continue;
         visible.push({name,x,y,hw,hh});
         let opacity=clamp(edge/Math.min(12,size))*(detail?clamp((zoom-reveal)*5):1);
         // Leave the point under inspection visible, even when it is on the lettering.
