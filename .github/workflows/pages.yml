@@ -1,0 +1,44 @@
+name: Ocean Birthday Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check map math and data handling
+        run: |
+          node --check app.js
+          node --test tests/atlas.test.cjs
+      - name: Preload the illustrated birthday from Copernicus Marine
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 tools/cache_day.py
+      - name: Prepare static assets
+        run: |
+          mkdir -p dist
+          cp -R assets index.html style.css atlas.js marine.js app.js dist/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    steps:
+      - id: release
+        uses: actions/deploy-pages@v4

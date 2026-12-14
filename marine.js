@@ -1,0 +1,56 @@
+// Quantised WMTS values are for visualisation only. A day is used only if
+// eastward velocity, northward velocity and potential temperature all load.
+const Marine=(()=>{
+  const path='GLOBAL_MULTIYEAR_PHY_001_030/cmems_mod_glo_phy_my_0.083deg_P1D-m_202311/';
+  const endpoint='https://wmts.marine.copernicus.eu/teroWmts';
+  const keys=['uo','vo','thetao'];
+  function url(date,variable,col,res=2){
+    const ranges=variable==='thetao'?'-2/34':'-1.5/1.5';
+    return endpoint+'?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER='+path+variable+
+      '&TILEMATRIXSET=EPSG:4326'+(res===1?'':'@'+res+'x')+
+      '&TILEMATRIX=0&TILEROW=0&TILECOL='+col+'&TIME='+date+
+      '&STYLE=cmap:viridis,range:'+ranges+'&FORMAT=image/png';
+  }
+  const memo=new Map();
+  async function loadDay(date,signal,progress){
+    if(memo.has(date))return memo.get(date);
+    let completed=0;
+    async function one(k,col){
+      const bundled=typeof DAILY_CACHE!=='undefined'&&DAILY_CACHE[date]?.[k+col];
+      const img=new Image();
+      let objectURL;
+      try{
+        if(bundled)img.src='data:image/png;base64,'+bundled;
+        else{
+          const response=await fetch(url(date,k,col),{signal,referrerPolicy:'no-referrer',credentials:'omit'});
+          if(!response.ok||!response.headers.get('Content-Type')?.startsWith('image/'))throw new Error('无法读取 '+k);
+          objectURL=URL.createObjectURL(await response.blob()); img.src=objectURL;
+        }
+        await img.decode();
+        if(![256,512,768].includes(img.naturalWidth)||img.naturalWidth!==img.naturalHeight)throw new Error('图层尺寸异常');
+        const c=document.createElement('canvas'),s=c.width=c.height=img.naturalWidth;
+        const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
+        const arr=Atlas.decode(ctx.getImageData(0,0,s,s).data);
+        let count=0,avg=0;
+        for(let v of arr)if(Number.isFinite(v)){count++;avg+=v}
+        if(count<s*s*.25||count>s*s*.96|| (k!=='thetao'&&Math.abs(avg/count-.5)>.15))throw new Error('无效的地图图层');
+        progress(++completed);return {arr,s};
+      }finally{if(objectURL)URL.revokeObjectURL(objectURL)}
+    }
+    const tiles=await Promise.all(keys.flatMap(k=>[one(k,0),one(k,1)]));
+    const h=tiles[0].s,w=h*2;
+    if(!tiles.every(t=>t.s===h))throw new Error('地图分辨率不一致');
+    const result={w,h};
+    for(const [index,key] of keys.entries()){
+      const dest=result[key]=new Float32Array(w*h);
+      for(let col=0;col<2;col++){
+        const {arr}=tiles[index*2+col];
+        for(let i=0;i<h;i++)dest.set(arr.subarray(i*h,(i+1)*h),i*w+col*h);
+      }
+    }
+    if(signal.aborted)throw new Error('已取消');
+    if(memo.size>=2)memo.delete(memo.keys().next().value);
+    memo.set(date,result);return result;
+  }
+  return {url,loadDay};
+})();
