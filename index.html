@@ -99,8 +99,10 @@
 <div class="eyebrow"><span class="thread"></span>Ocean postcard</div>
 <h2 id="printTitle">把这片海送给你</h2>
 <canvas id="proof" width="1800" height="2100" aria-label="海报预览"></canvas>
+<img id="printImage" alt="生日洋流海报，可长按或右键保存" hidden>
+<p class="saveHint" id="saveHint" aria-live="polite">也可以长按或右键保存预览图</p>
 <label class="to">送给<input id="name" maxlength="18" placeholder="姓名或昵称（选填）" autocomplete="off"></label>
-<button id="save" class="primary">保存 PNG 海报<svg><use href="#down"/></svg></button>
+<a id="save" class="primary" role="button" aria-disabled="true" download><span id="saveText">生成中…</span><svg><use href="#down"/></svg></a>
 </dialog>
 <noscript>请启用 JavaScript 以显示洋流地图。</noscript>
 </body></html>

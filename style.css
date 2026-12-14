@@ -77,7 +77,7 @@ dialog[open]{animation:fade .35s both}dialog::backdrop{background:#010509b8;back
 dialog h3{font-weight:500;font-size:16px;margin:20px 0 7px}dialog p{color:#c2cdd1;font-size:14px;line-height:1.9;margin-bottom:12px}
 dialog a{color:var(--mint)}dialog small{display:block;font-size:11px;color:#8ea0a6;line-height:1.7}
 #print{width:min(440px,93vw);padding:32px}#print h2{font-size:25px;margin:12px 0}
-#proof{display:block;width:auto;height:auto;max-width:100%;max-height:47svh;margin:10px auto 16px;border:1px solid #ffffff1f}
+#proof,#printImage{display:block;width:auto;height:auto;max-width:100%;max-height:46svh;margin:10px auto 8px;border:1px solid #ffffff1f}
 .to{display:flex;align-items:center;gap:20px;border-bottom:1px solid #ffffff44;margin:14px 0 20px;padding:7px 0;font-size:14px;color:var(--mint)}.to input{flex:1;min-width:0;color:white;outline:none}
 #print .primary{width:100%;height:48px}
 @media(min-width:881px) and (max-aspect-ratio: 13/9){:root{--left:5vw;--side:61.8vw}.lead{font-size:clamp(13px,1.34vw,17px)}h1{font-size:5.25vw}.date{gap:14px}.date label{min-width:7.5vw}.date label:first-child{min-width:10.5vw}}
@@ -108,3 +108,14 @@ dialog a{color:var(--mint)}dialog small{display:block;font-size:11px;color:#8ea0
 }
 @media(max-width:880px) and (max-height:750px){:root{--side:min(84vw,44svh)}main{padding:4px 0 20px}#stage{--top:13px}.date{margin:13px 0 17px}h1{margin:8px 0 3px}.primary{height:45px}}
 @media(prefers-reduced-motion:reduce){*,*:after,*:before{animation:none!important;transition:none!important}}
+
+#save{text-decoration:none;cursor:pointer}
+#save[aria-disabled="true"]{opacity:.65;pointer-events:none}
+.saveHint{text-align:center;font-size:11px;line-height:1.6;color:#9dafb6;margin:0}
+@media(min-width:881px){
+  footer .key{display:block;text-align:right;position:absolute;bottom:-6px;right:-1.35vw;min-width:134px;isolation:isolate}
+  .key:before{content:"";position:absolute;inset:-14px -12px;background:#03070adc;filter:blur(11px);z-index:-1}
+  .key>span{display:block;top:0;margin-bottom:10px;font-size:12px}
+  .bar{width:clamp(134px,12.1vw,240px)}
+  #tools{right:1.8vw}
+}

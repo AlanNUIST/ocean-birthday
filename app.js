@@ -228,6 +228,35 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('arrival').hidden)reveal();else if(e.key==='Escape')home();
 });
 // Draw directly from the actual full-resolution field, independent of map zoom.
+let exportVersion=0,posterUrl='',encodeTimer;
+function prepareDownload(real){
+  const id=++exportVersion,link=$('save'),preview=$('printImage');
+  clearTimeout(encodeTimer);
+  link.removeAttribute('href');
+  link.setAttribute('aria-disabled','true');
+  $('saveText').textContent='生成中…';
+  $('saveHint').textContent='也可以长按或右键保存预览图';
+  preview.hidden=true;$('proof').hidden=false;
+  // Prepare a real download link before the click. Some webviews drop long data URLs.
+  encodeTimer=setTimeout(()=>$('proof').toBlob(blob=>{
+    if(id!==exportVersion)return;
+    if(!blob){
+      $('saveText').textContent='请保存预览图';
+      $('saveHint').textContent='请右键保存海报，或换用系统浏览器';
+      return;
+    }
+    if(posterUrl)URL.revokeObjectURL(posterUrl);
+    posterUrl=URL.createObjectURL(blob);
+    link.download='Ocean-Birthday-'+day+(real?'-GLORYS12':'-Art')+'.png';
+    link.href=posterUrl;link.setAttribute('aria-disabled','false');
+    $('saveText').textContent='保存 PNG 海报';
+    preview.onload=()=>{
+      if(id!==exportVersion)return;
+      $('proof').hidden=true;preview.hidden=false;
+    };
+    preview.src=posterUrl;
+  },'image/png'),100);
+}
 function proof(){
   const c=$('proof').getContext('2d'),real=mode==='real';
   c.fillStyle='#03070a';c.fillRect(0,0,1800,2100);
@@ -260,13 +289,21 @@ function proof(){
   for(const [v,hex] of Atlas.stops)gradient.addColorStop(v/32,hex);
   c.fillStyle=gradient;c.fillRect(1140,1964,560,9);
   (real?['0','8','16','24','32']:['冷','暖']).forEach((n,i,arr)=>text(n,1140+530*i/(arr.length-1),2010,24,'#9fb5c0'));
+  prepareDownload(real);
 }
 $('poster').onclick=()=>{proof();$('print').showModal()};
 $('name').oninput=proof;
-$('save').onclick=()=>{
-  const a=document.createElement('a');
-  a.download='Ocean-Birthday-'+day+(mode==='real'?'-GLORYS12':'-Art')+'.png';
-  a.href=$('proof').toDataURL('image/png');document.body.append(a);a.click();a.remove();
+$('print').addEventListener('close',()=>{
+  exportVersion++;clearTimeout(encodeTimer);
+  $('printImage').removeAttribute('src');$('save').removeAttribute('href');
+  if(posterUrl){
+    const prev=posterUrl;
+    setTimeout(()=>URL.revokeObjectURL(prev),30000);
+    posterUrl='';
+  }
+});
+$('save').onkeydown=e=>{
+  if(e.key===' '&&$('save').hasAttribute('href')){e.preventDefault();$('save').click()}
 };
 // Synthesize surf locally. Audio starts only after explicit user input.
 let audio;
