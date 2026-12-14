@@ -12,6 +12,7 @@ DAILY='_P1D-m_202311'
 
 def tile(dataset,date,key):
     var,col=key[:-1],key[-1]
+    if dataset==DAILY and date=='1993-01-01':date+='T06:00:00Z'
     scale='-2/34' if var=='thetao' else '-1.5/1.5'
     url=(f'{BASE}{dataset}/{var}&TILEMATRIXSET=EPSG:4326@2x&TILEMATRIX=0&TILEROW=0'
          f'&TILECOL={col}&TIME={date}&STYLE=cmap:viridis,range:{scale}&FORMAT=image/png')

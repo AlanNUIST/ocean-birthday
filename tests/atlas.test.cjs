@@ -170,3 +170,13 @@ test('42 ocean stops, no artificial ranking on a day matching the reference',()=
   }
   const pick=C.ranked(a,b);assert.equal(pick.temp[0].name,'南海中部');assert.equal(pick.current.name,'南海中部');
 });
+test('Rounded shares match the headline and the selected temperature matches the table',()=>{
+  for(const current of [true,false])for(const s of [[.134,.802,.064],[.411,.482,.107],[0,1,0],[.98,0,.02]]){
+    const parts=C.parts(s,current);
+    assert.equal(parts.reduce((a,b)=>a+b),100);
+    assert.ok(parts.every(n=>n>=0));
+    assert.equal(current?parts[2]:parts[0]+parts[2],Math.round((current?s[2]:s[0]+s[2])*100));
+  }
+  approx(C.displayTemp({p:{t:23.36},b:{t:18.24}}),5.2);
+  assert.equal(new URL(M.url('1993-01-01','uo',0)).searchParams.get('TIME'),'1993-01-01T06:00:00Z');
+});

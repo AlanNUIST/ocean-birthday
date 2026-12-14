@@ -43,7 +43,33 @@ function stars(){
 }
 let field,animate,exploring=false,paused=reduced,last=0,day=defaultDay,mode='cover',request,timeout,arrivalTimer,exitTimer;
 let pos={x:.4,y:.6},zoom=1,px=0,py=0;
-let showNames=true,pendingNames=0;
+let showNames=true,pendingNames=0,pointNote=null;
+// Place the point departure in free space, independently of the zoom transform.
+function drawNote(ctx,side,obstacles){
+  const x=side*(.5+px+zoom*(pos.x-.5)),y=side*(.5+py+zoom*(pos.y-.5));
+  if(x<0||x>side||y<0||y>side)return;
+  const {text,color}=pointNote;
+  ctx.save();
+  ctx.font='600 '+(side<500?11:13)+'px Arial, "PingFang SC", sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const hw=ctx.measureText(text).width/2+10,hh=side<500?11:13;
+  const sign=x<side*.5?1:-1;
+  for(const [a,b] of [[-sign,-1],[sign,-1],[-sign,1],[sign,1],[0,-1],[0,1],[-sign,0],[sign,0]]){
+    const u=x+(hw+19)*a,v=y+(hh+19)*b;
+    if(u-hw<1||u+hw>side-1||v-hh<1||v+hh>side-1)continue;
+    if(obstacles.some(r=>Math.abs(u-r.x)<hw+r.hw+3&&Math.abs(v-r.y)<hh+r.hh+3))continue;
+    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.globalAlpha=.72;ctx.beginPath();
+    const dist=Math.hypot(u-x,v-y);
+    ctx.moveTo(x+(u-x)*10/dist,y+(v-y)*10/dist);ctx.lineTo(u,v);ctx.stroke();
+    ctx.globalAlpha=1;ctx.fillStyle='rgba(5,16,24,.95)';ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(u-hw,v-hh,hw*2,hh*2,hh);
+    else ctx.rect(u-hw,v-hh,hw*2,hh*2);
+    ctx.fill();ctx.globalAlpha=.66;ctx.stroke();ctx.globalAlpha=1;
+    ctx.fillStyle=color;ctx.fillText(text,u,v+.5);
+    break;
+  }
+  ctx.restore();
+}
 function paintNames(){
   pendingNames=0;
   const layer=$('mapNames');
@@ -53,7 +79,7 @@ function paintNames(){
   if(!side)return;
   // Floating desktop controls cover parts of the map when panning.
   const avoid=[];
-  if(zoom>1&&!small.matches){
+  if(exploring&&!small.matches){
     for(const el of document.querySelectorAll('.nav,.key,#tools')){
       const r=el.getBoundingClientRect();
       avoid.push({x:r.left-bounds.left+r.width/2,y:r.top-bounds.top+r.height/2,
@@ -66,6 +92,7 @@ function paintNames(){
   ctx.setTransform(resolution/side,0,0,resolution/side,0,0);
   ctx.clearRect(0,0,side,side);
   const labels=MapNames.draw(ctx,side,{zoom,px,py,pin:exploring?pos:null,avoid});
+  if(exploring&&pointNote)drawNote(ctx,side,avoid.concat(labels));
   layer.setAttribute('aria-label',labels.map(site=>site.name).join('、')||'当前范围无地名');
 }
 function scheduleNames(){
@@ -127,14 +154,15 @@ function percent(f){return f>0&&f<.005?'<1%':f<1&&f>.995?'>99%':Math.round(f*100
 function digest(){
   const current=layer==='current';
   const shares=reference.area[current?'current':'temp'];
-  const labels=current?['<0.1','0.1–0.3','≥0.3']:['偏冷','不足 1 °C','偏暖'];
+  const parts=Comparison.parts(shares,current);
+  const labels=current?['<0.1','0.1–0.3','≥0.3']:['偏冷','温差 <1 °C','偏暖'];
   const colors=current?['#45779d','#54cfc9','#ffb566']:['#509ee8','#5b7084','#fc9972'];
   const metric=current?'海流矢量差 ≥ 0.30 m/s':'海温相差至少 1 °C';
   const fraction=current?shares[2]:shares[0]+shares[2];
   const amount=document.createElement('b');amount.textContent=percent(fraction);
-  $('summary').replaceChildren('可比海域中，',amount,' 的'+metric);
+  $('summary').replaceChildren(metric+' 的海域约占 ',amount);
   $('shares').querySelectorAll('span').forEach((el,i)=>{
-    el.textContent=labels[i]+' '+percent(shares[i]);el.style.setProperty('--dot',colors[i]);
+    el.textContent=labels[i]+' '+parts[i]+'%';el.style.setProperty('--dot',colors[i]);
   });
   $('strip').querySelectorAll('i').forEach((el,i)=>{
     el.style.flexGrow=shares[i];el.style.background=colors[i];
@@ -165,20 +193,23 @@ for(const button of $('layers').querySelectorAll('button')){
 }
 function pairText(d,highlight){
   const rank=reference.rank;
-  const useFlow=layer==='current'||(highlight===rank.current&&highlight&&!rank.temp.includes(highlight));
+  const useFlow=layer==='current'||(layer==='day'&&highlight&&highlight===rank.current&&!rank.temp.includes(highlight));
   const story=$('story'),strong=document.createElement('b');
   if(useFlow){
     strong.textContent=d.vector.toFixed(2)+' m/s';
     const change=Comparison.bearing(d.p)!==Comparison.bearing(d.b)&&Math.min(Comparison.flow(d.p),Comparison.flow(d.b))>=.04;
-    const extra=change?'流向从常年的'+Comparison.bearing(d.b)+'转为向'+Comparison.bearing(d.p)+'。':'差值同时反映流速和流向。';
-    story.replaceChildren('这里的海流与常年相差约 ',strong,'。',highlight&&highlight===rank.current?'在 '+rank.count+' 个对比点中差异最大。':extra);
+    pointNote={text:'Δv '+strong.textContent,color:'#9ef2de'};
+    const extra=change?'常年向'+Comparison.bearing(d.b)+'，当天向'+Comparison.bearing(d.p)+'。':'差值同时反映流速和流向。';
+    story.replaceChildren(extra,'海流矢量差约 ',strong,highlight&&highlight===rank.current?'，在 '+rank.count+' 个对比点中最大。':'。');
   }else{
     const near=Math.abs(d.temp)<.2,sign=d.temp>=0?'暖':'冷';
     strong.className=near?'':d.temp>0?'hot':'cold';
-    strong.textContent=near?'接近常年':sign+' '+Math.abs(d.temp).toFixed(1)+' °C';
+    const value=Comparison.displayTemp(d);
+    pointNote={text:(value>0?'+':value<0?'−':'')+Math.abs(value).toFixed(1)+' °C',color:near?'#d7e4ec':value>0?'#ffb68e':'#85ceff'};
+    strong.textContent=near?'接近常年':(value>0?'高':'低')+'约 '+Math.abs(value).toFixed(1)+' °C';
     const extra=rank.temp.includes(highlight)?'在 '+rank.count+' 个对比点中，这里偏'+sign+'最明显。':
       '海流矢量差约 '+d.vector.toFixed(2)+' m/s。';
-    story.replaceChildren(near?'这里的海温':'这里比常年 '+monthLabel()+'平均',strong,'。',extra);
+    story.replaceChildren(near?'这里的海温':'这里的海温比常年 '+monthLabel(),strong,'。',extra);
   }
   for(const [i,row] of $('pair').querySelectorAll('tbody tr').entries()){
     const p=i===0?d.p:d.b;
@@ -195,6 +226,7 @@ function describe(){
   $('counter').hidden=!reference||index<0;
   $('counter').textContent=(index+1)+'/'+tour.length;
   $('coords').textContent=Math.abs(lat).toFixed(2)+'° '+(lat<0?'S':'N')+'   ·   '+Math.abs(lon).toFixed(2)+'° '+(lon<0?'W':'E');
+  pointNote=null;scheduleNames();
   $('pair').hidden=!d;
   $('stats').hidden=!p||!!d;
   if(d){

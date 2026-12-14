@@ -97,5 +97,16 @@ const Comparison=(()=>{
     const shares=(lo,hi)=>[lo/valid,Math.max(0,1-(lo+hi)/valid),hi/valid];
     return {mean:mean/valid,temp:shares(cold,hot),current:shares(weak,strong)};
   }
-  return {stations,flow,bearing,difference,ranked,distribution,at};
+  // Match the displayed pair. Statistical calculations always use unrounded values.
+  const displayTemp=({p,b})=>Number(p.t.toFixed(1))-Number(b.t.toFixed(1));
+  function parts(shares,current){
+    // Round the headline first, then apportion the remainder to preserve the total.
+    const fixed=current?2:1,other=current?1:2;
+    const out=[];
+    out[fixed]=current?Math.round(100*shares[2]):100-Math.round(100*(shares[0]+shares[2]));
+    out[0]=Math.max(0,Math.min(100-out[fixed],Math.round((100-out[fixed]+100*(shares[0]-shares[other]))/2)));
+    out[other]=100-out[fixed]-out[0];
+    return out;
+  }
+  return {stations,flow,bearing,difference,ranked,distribution,at,displayTemp,parts};
 })();

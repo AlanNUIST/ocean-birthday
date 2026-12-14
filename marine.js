@@ -6,6 +6,8 @@ const Marine=(()=>{
   const endpoint='https://wmts.marine.copernicus.eu/teroWmts';
   const keys=['uo','vo','thetao'];
   function url(date,variable,col,res=2,normal=false){
+    // Keep the first request just inside the time axis, nearest to the first UTC day.
+    if(!normal&&date==='1993-01-01')date+='T06:00:00Z';
     const ranges=variable==='thetao'?'-2/34':'-1.5/1.5';
     return endpoint+'?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER='+(normal?climate:path)+variable+
       '&TILEMATRIXSET=EPSG:4326'+(res===1?'':'@'+res+'x')+
